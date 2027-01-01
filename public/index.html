@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CacheMind — LLM cache playground</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+<header><div class="brand"><span class="mark">◇</span><span>cachemind<span class="muted">.</span></span></div><span class="status"><i></i><span id="provider">Connecting</span></span></header>
+<main>
+  <div class="intro"><div><div class="eyebrow"></div><h1>Semantic cache playground</h1><p>Experiment with similarity-based response reuse and measure avoided generation calls.</p></div></div>
+  <div id="notice" class="notice">Loading provider configuration…</div>
+  <section class="metrics" aria-label="Cache statistics">
+    <div class="metric"><span>Requests</span><strong id="total">0</strong><small>in this namespace</small></div>
+    <div class="metric"><span>Cache hit rate</span><strong id="hitRate">0%</strong><div class="meter"><div id="hitBar"></div></div></div>
+    <div class="metric"><span>Generation calls avoided</span><strong id="avoided">0</strong><small id="breakdown">0 exact · 0 similar</small></div>
+    <div class="metric"><span>Cached prompts</span><strong id="entries">0</strong><small>unexpired entries</small></div>
+  </section>
+  <div class="work">
+    <section class="panel">
+      <div class="panelhead"><h2>Prompt playground</h2></div>
+      <form id="promptForm">
+        <label for="prompt">User prompt</label>
+        <textarea id="prompt" maxlength="4000" required placeholder="Ask a question…">How do I reverse an array in JavaScript?</textarea>
+        <div class="examples" id="examples">
+          <button type="button" data-example="How do I reverse an array in JavaScript?">Reverse array</button>
+          <button type="button" data-example="How to reverse a JS array?">Similar wording</button>
+          <button type="button" data-example="How to reverse a JS array without mutation?">Changed intent</button>
+          <button type="button" data-example="How does binary search work?">Different question</button>
+        </div>
+        <div class="settings">
+          <div><label for="namespace">Namespace</label><input id="namespace" value="default" maxlength="60" pattern="[-\w]+"></div>
+          <div><label for="strategy">Cache strategy</label><select id="strategy"><option value="semantic">Semantic + exact</option><option value="exact">Exact only</option><option value="off">Bypass</option></select></div>
+          <div><label for="ttl">Retention</label><select id="ttl"><option value="3600">1 hour</option><option value="60">1 minute</option><option value="86400">24 hours</option></select></div>
+        </div>
+        <div class="threshold"><label for="threshold">Similarity threshold <output id="thresholdValue">0.94</output></label><input id="threshold" type="range" min=".80" max="1" step=".01" value=".94"><div class="scale"><span>More permissive</span><span>More conservative</span></div></div>
+        <button id="run" class="primary" type="submit">Run request <span>↗</span></button>
+        <div id="error" role="alert"></div>
+      </form>
+    </section>
+    <section class="panel result">
+      <div class="panelhead"><h2>Request trace</h2></div>
+      <div class="trace"><div class="step"><span class="dot"></span>Incoming prompt</div><div class="step"><span class="dot"></span>Cache lookup</div><div class="step"><span class="dot"></span>Generation or reuse</div></div>
+      <div id="empty" class="empty">Run a prompt to inspect the result.<br><small>Try one of the examples, then change its wording.</small></div>
+      <div id="resultBody" hidden>
+        <div class="resultline"><span id="resultKind" class="pill">MISS</span><span id="latency"></span></div>
+        <div class="match"><span>Best candidate</span><strong id="match">—</strong><span id="similarity"></span></div>
+        <label>Response</label><pre id="answer"></pre>
+      </div>
+    </section>
+  </div>
+  <section class="panel history">
+    <div class="panelhead"><div><h2>Request history</h2><span class="muted">Latest 50 requests in the current namespace</span></div><button id="clear" type="button" class="danger">Clear workspace</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Prompt</th><th>Result</th><th>Similarity</th><th>Latency</th><th>Time</th></tr></thead><tbody id="history"></tbody></table></div>
+  </section>
+  <footer>CacheMind · Local prototype <span>Prompts and responses are stored on this machine. Do not submit secrets or personal data.</span></footer>
+</main></div><script type="module" src="/app.js"></script></body></html>
