@@ -89,8 +89,16 @@ For production, add access controls, request fingerprints covering user and
 context, bounded storage, concurrent request deduplication, cost measurement,
 and a benchmark for false cache hits.
 
-## Suggested next step
+## Offline accuracy benchmark
 
-Create a benchmark of paraphrases and near-miss prompts, run at several thresholds,
-and measure hit rate versus incorrect reuse. This is the core engineering question
-behind semantic caching.
+```powershell
+node scripts/benchmark.js
+```
+
+Runs nine hand-labelled paraphrase and near-miss pairs against fresh in-memory
+caches at six thresholds. The benchmark always uses the offline demo provider,
+never sends prompts to a remote model, and does not modify the dashboard database.
+It reports hit rate, false-hit rate (incorrect reuse among non-equivalent pairs),
+precision, and individual false-hit examples. The token-based embedding ignores
+word order, so even a threshold of 1 can incorrectly match reversed intent.
+Treat these results as diagnostic examples, not a production accuracy estimate.
