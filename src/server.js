@@ -24,7 +24,7 @@ const server=createServer(async(req,res)=>{
     if(!/^[-\w]{1,60}$/.test(ns))return json(res,400,{error:'Invalid namespace.'});
     // Browser cross-origin requests cannot modify the local cache.
     if(req.headers.origin && req.headers.origin!==('http://'+req.headers.host))return json(res,403,{error:'Cross-origin request denied.'});
-    if(req.method==='GET'&&url.pathname==='/api/config')return json(res,200,{mode:provider.mode,embeddingModel:provider.embeddingModel,chatModel:provider.chatModel});
+    if(req.method==='GET'&&url.pathname==='/api/config')return json(res,200,{mode:provider.mode,embeddingMode:provider.embeddingMode,generationMode:provider.generationMode,embeddingModel:provider.embeddingModel,chatModel:provider.chatModel});
     if(req.method==='GET'&&url.pathname==='/api/stats')return json(res,200,cache.stats(ns));
     if(req.method==='POST'&&url.pathname==='/api/query')return json(res,200,await cache.query(await body(req)));
     if(req.method==='DELETE'&&url.pathname==='/api/cache'){cache.clear(ns);return json(res,200,{ok:true});}

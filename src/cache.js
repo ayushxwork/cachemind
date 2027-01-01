@@ -16,6 +16,10 @@ export class SemanticCache {
         score REAL, matched TEXT, latency INTEGER NOT NULL, created INTEGER NOT NULL
       );
     `);
+    const columns=new Set(this.db.prepare("PRAGMA table_info(events)").all().map(c=>c.name));
+    for(const [name,type] of [["embedding_ms","REAL"],["generation_ms","REAL"],["prompt_tokens","INTEGER"],["completion_tokens","INTEGER"]]) {
+      if(!columns.has(name))this.db.exec("ALTER TABLE events ADD COLUMN "+name+" "+type);
+    }
   }
   scope(namespace) { return JSON.stringify([this.provider.id,namespace]); }
   async query({prompt, threshold=.94, namespace='default', ttl=3600, strategy='semantic'}) {
@@ -29,11 +33,13 @@ export class SemanticCache {
     this.db.prepare('DELETE FROM cache WHERE expires <= ?').run(now);
     const candidates=this.db.prepare('SELECT * FROM cache WHERE scope = ? ORDER BY created DESC LIMIT 500').all(scope);
     let best=null, score=null, vector=null, kind='miss', answer, usage=null;
+    let embeddingMs=0,generationMs=0;
+    const embed=async()=>{const t=performance.now();const v=await this.provider.embed(prompt);embeddingMs+=performance.now()-t;return v;};
     if(strategy!=='off'){
       best=this.db.prepare('SELECT * FROM cache WHERE scope=? AND prompt=?').get(scope,prompt);
       if(best) {score=1; kind='exact';}
       else if(strategy==='semantic'&&!unsafeForSemanticReuse(prompt)){
-        vector=await this.provider.embed(prompt);
+        vector=await embed();
         for(const candidate of candidates){
           if(unsafeForSemanticReuse(candidate.prompt))continue;
           const value=cosine(vector,JSON.parse(candidate.vector));
@@ -45,16 +51,20 @@ export class SemanticCache {
     const hit=kind!=='miss';
     if(hit)answer=best.answer;
     else {
+      const t=performance.now();
       ({answer,usage}=await this.provider.complete(prompt));
+      generationMs=performance.now()-t;
       if(strategy!=='off'){
-        vector??=await this.provider.embed(prompt);
+        vector??=await embed();
         const created=this.now();
         this.db.prepare('INSERT INTO cache(scope,prompt,answer,vector,created,expires) VALUES(?,?,?,?,?,?) ON CONFLICT(scope,prompt) DO UPDATE SET answer=excluded.answer,vector=excluded.vector,created=excluded.created,expires=excluded.expires').run(scope,prompt,answer,JSON.stringify(vector),created,created+ttl*1000);
       }
     }
-    const latency=Math.round(performance.now()-started);
-    this.db.prepare('INSERT INTO events(scope,prompt,kind,score,matched,latency,created) VALUES(?,?,?,?,?,?,?)').run(scope,prompt,kind,score,best?.prompt??null,latency,this.now());
-    return {answer,kind,hit,score,matched:best?.prompt??null,latency,usage,mode:this.provider.mode};
+    const latency=Number((performance.now()-started).toFixed(3));
+    const tokenCount=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+    const promptTokens=tokenCount(usage?.prompt_tokens),completionTokens=tokenCount(usage?.completion_tokens);
+    this.db.prepare('INSERT INTO events(scope,prompt,kind,score,matched,latency,created,embedding_ms,generation_ms,prompt_tokens,completion_tokens) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(scope,prompt,kind,score,best?.prompt??null,latency,this.now(),embeddingMs,generationMs,promptTokens,completionTokens);
+    return {answer,kind,hit,score,matched:best?.prompt??null,latency,embeddingMs,generationMs,usage,mode:this.provider.mode};
   }
   stats(namespace='default'){
     const scope=this.scope(namespace);
@@ -62,9 +72,10 @@ export class SemanticCache {
     const map=Object.fromEntries(counts.map(x=>[x.kind,x.count]));
     const exact=map.exact??0,semantic=map.semantic??0,misses=map.miss??0,total=exact+semantic+misses;
     const entries=this.db.prepare('SELECT id,prompt,created,expires FROM cache WHERE scope=? AND expires>? ORDER BY created DESC LIMIT 100').all(scope,this.now());
-    const events=this.db.prepare('SELECT kind,prompt,score,matched,latency,created FROM events WHERE scope=? ORDER BY id DESC LIMIT 50').all(scope);
+    const events=this.db.prepare('SELECT kind,prompt,score,matched,latency,created,embedding_ms,generation_ms,prompt_tokens,completion_tokens FROM events WHERE scope=? ORDER BY id DESC LIMIT 50').all(scope);
     const entryCount=this.db.prepare('SELECT count(*) AS count FROM cache WHERE scope=? AND expires>?').get(scope,this.now()).count;
-    return {total,exact,semantic,misses,entryCount,hitRate:total?(exact+semantic)/total:0,entries,events};
+    const timing=this.db.prepare("SELECT avg(CASE WHEN kind='miss' THEN latency END) as missMs,avg(CASE WHEN kind!='miss' THEN latency END) as hitMs,sum(prompt_tokens) as promptTokens,sum(completion_tokens) as completionTokens,count(prompt_tokens) as usageReports FROM events WHERE scope=?").get(scope);
+    return {total,exact,semantic,misses,entryCount,timing,hitRate:total?(exact+semantic)/total:0,entries,events};
   }
   clear(namespace='default'){
     const scope=this.scope(namespace);

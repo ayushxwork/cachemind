@@ -39,3 +39,14 @@ test('namespace, expiry, bypass, exact-only',async()=>{
 test('rejects invalid arguments',async()=>{
  const {cache}=fixture();await assert.rejects(cache.query({prompt:''}));await assert.rejects(cache.query({prompt:sample,threshold:.1}));await assert.rejects(cache.query({prompt:sample,namespace:'bad space'}));cache.close();
 });
+test('exact hit skips embedding and generation; telemetry records actual token usage',async()=>{
+ let embeddings=0, generations=0;
+ const provider={id:'telemetry',mode:'test',embed:async p=>{embeddings++;return demoEmbedding(p);},complete:async()=>{generations++;return {answer:'demo',usage:{prompt_tokens:12,completion_tokens:8}};}};
+ const cache=new SemanticCache({provider});
+ const first=await cache.query({prompt:sample});const second=await cache.query({prompt:sample});
+ assert.equal(first.kind,'miss');assert.equal(second.kind,'exact');
+ assert.equal(embeddings,1);assert.equal(generations,1);
+ assert.equal(second.embeddingMs,0);assert.equal(second.generationMs,0);
+ assert.equal(cache.stats().timing.promptTokens,12);assert.equal(cache.stats().timing.completionTokens,8);
+ cache.close();
+});

@@ -1,11 +1,23 @@
 {
   "name": "cachemind",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
-  }
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "benchmark": "node --disable-warning=ExperimentalWarning benchmark/run.js",
+    "benchmark:latency": "node --disable-warning=ExperimentalWarning benchmark/latency.js"
+  },
+  "description": "Local-first LLM semantic caching playground and library",
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "public",
+    "README.md",
+    "benchmark"
+  ]
 }

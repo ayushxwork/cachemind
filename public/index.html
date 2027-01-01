@@ -49,6 +49,12 @@
       </div>
     </section>
   </div>
+  <section class="metrics telemetry" aria-label="Observed latency and token usage">
+    <div class="metric"><span>Mean miss latency</span><strong id="missMs">—</strong><small>observed requests</small></div>
+    <div class="metric"><span>Mean hit latency</span><strong id="hitMs">—</strong><small>observed requests</small></div>
+    <div class="metric"><span>Generation input tokens</span><strong id="inputTokens">—</strong><small>provider-reported</small></div>
+    <div class="metric"><span>Generation output tokens</span><strong id="outputTokens">—</strong><small>provider-reported</small></div>
+  </section>
   <section class="panel history">
     <div class="panelhead"><div><h2>Request history</h2><span class="muted">Latest 50 requests in the current namespace</span></div><button id="clear" type="button" class="danger">Clear workspace</button></div>
     <div class="tablewrap"><table><thead><tr><th>Prompt</th><th>Result</th><th>Similarity</th><th>Latency</th><th>Time</th></tr></thead><tbody id="history"></tbody></table></div>

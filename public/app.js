@@ -16,6 +16,9 @@ async function refresh(){
   if(current!==namespace())return;
   text('total',s.total);text('hitRate',Math.round(s.hitRate*100)+'%');$('hitBar').style.width=Math.round(s.hitRate*100)+'%';
   text('avoided',s.exact+s.semantic);text('breakdown',s.exact+' exact · '+s.semantic+' similar');text('entries',s.entryCount);
+  const ms=v=>v===null?'—':v.toFixed(1)+' ms';
+  text('missMs',ms(s.timing.missMs));text('hitMs',ms(s.timing.hitMs));
+  text('inputTokens',s.timing.promptTokens?.toLocaleString()??'—');text('outputTokens',s.timing.completionTokens?.toLocaleString()??'—');
   const h=$('history');h.replaceChildren();
   if(!s.events.length){const r=h.insertRow();const c=r.insertCell();c.colSpan=5;c.textContent='No requests yet. Run a prompt to begin.';return;}
   for(const event of s.events){
@@ -45,7 +48,7 @@ $('clear').addEventListener('click',async()=>{
 });
 try{
   const c=await api('/api/config');
-  text('provider',c.mode==='demo'?'OFFLINE DEMO':'MODEL CONNECTED');
-  text('notice',c.mode==='demo'?'Offline demo · Token-based similarity and canned responses. Configure an embedding + chat provider for genuine semantic matching.':'Provider configured · '+c.embeddingModel+' / '+c.chatModel+'. Similarity does not guarantee equivalent intent; use for low-risk, independent prompts only.');
+  text('provider',c.embeddingMode==='demo'?'DEMO EMBEDDINGS':c.embeddingMode==='local'?'LOCAL EMBEDDINGS':'REMOTE EMBEDDINGS');
+  text('notice',(c.embeddingMode==='demo'?'Token-based demo vectors':c.embeddingModel+' trained embedding model')+' · '+(c.generationMode==='demo'?'Canned responses; no actual LLM generation.':c.chatModel+' generation.')+' Similarity is not proof of equivalent intent.');
   await refresh();
 }catch(e){text('provider','DISCONNECTED');text('notice',e.message);}
